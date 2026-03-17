@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RootFinder</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        h3 {
+            color: #7f8c8d;
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-weight: 400;
+        }
+        input[type="text"] {
+            width: 80%;
+            padding: 10px;
+            font-size: 18px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .results {
+            margin-top: 30px;
+            text-align: left;
+            direction: ltr;
+        }
+        .category {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+        }
+        .category.hebrew {
+            border-left: 4px solid #27ae60;
+            background-color: #f0fdf4;
+            direction: rtl; 
+            text-align: right;
+        }
+        .category h4 {
+            margin-top: 0;
+            color: #2c3e50;
+            text-transform: uppercase;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        .links a {
+            display: inline-block;
+            margin: 5px;
+            padding: 5px 10px;
+            background-color: #e8f4f8;
+            color: #2980b9;
+            text-decoration: none;
+            border-radius: 3px;
+            font-weight: bold;
+            font-size: 18px;
+            transition: background 0.2s;
+        }
+        .links a:hover {
+            background-color: #d1eaf3;
+        }
+        .hebrew .links a {
+            background-color: #d1f2eb;
+            color: #16a085;
+        }
+        .hebrew .links a:hover {
+            background-color: #a3e4d7;
+        }
+        .cad-link a {
+            background-color: #e8c678;
+            color: #8c6b14;
+            font-size: 16px;
+        }
+        .cad-link a:hover {
+            background-color: #d4b25e;
+        }
+        .note {
+            font-size: 13px;
+            color: #e67e22;
+            margin-top: 5px;
+            margin-bottom: 10px;
+            display: block;
+            font-weight: 500;
+        }
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #2c3e50;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 16px;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.2);
+            opacity: 0;
+            transition: opacity 0.4s, bottom 0.4s;
+        }
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>איפה השורשים שלך?</h1>
+    <h3>RootFinder</h3>
+    
+    <input type="text" id="hebrewInput" placeholder="הכנס שורש בעברית..." autocomplete="off">
+    <br>
+    <button onclick="processSearch()">חפש</button>
+
+    <div class="results" id="resultsContainer" style="display: none;">
+        
+        <div class="category">
+            <h4>Arabic</h4>
+            <div class="links" id="arabicLinks"></div>
+        </div>
+        
+        <div class="category">
+            <h4>Aramaic</h4>
+            <div class="links" id="aramaicLinks"></div>
+        </div>
+        
+        <div class="category">
+            <h4>Phoenician</h4>
+            <span class="note">Click a link to COPY it. Once the PDF opens, press Ctrl+F and PASTE to search!</span>
+            <div class="links" id="phoenicianLinks"></div>
+        </div>
+
+        <div class="category">
+            <h4>Ugaritic</h4>
+            <span class="note">Click a link to COPY it. Press Ctrl+F in the PDF and PASTE to search!</span>
+            <div class="links" id="ugariticLinks"></div>
+        </div>
+        
+        <div class="category">
+            <h4>Akkadian (CAD Dictionary)</h4>
+            <span class="note">Opens the exact dictionary volume based on your input.</span>
+            <div class="links cad-link" id="akkadianLinks"></div>
+        </div>
+
+        <div class="category hebrew">
+            <h4>Hebrew</h4>
+            <span class="note">Dicta and AlHaTorah open instantly! Sefaria and Ben-Yehuda will COPY the word for you to PASTE.</span>
+            <div class="links" id="hebrewLinks"></div>
+        </div>
+
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    const englishToHebrewMap = {
+        't': 'א', 'c': 'ב', 'd': 'ג', 's': 'ד', 'v': 'ה', 'u': 'ו', 'z': 'ז',
+        'j': 'ח', 'y': 'ט', 'h': 'י', 'f': 'כ', 'k': 'ל', 'n': 'מ', 'b': 'נ',
+        'x': 'ס', 'g': 'ע', 'p': 'פ', 'm': 'צ', 'e': 'ק', 'r': 'ר', 'a': 'ש', ',': 'ת',
+        'T': 'א', 'C': 'ב', 'D': 'ג', 'S': 'ד', 'V': 'ה', 'U': 'ו', 'Z': 'ז',
+        'J': 'ח', 'Y': 'ט', 'H': 'י', 'F': 'כ', 'K': 'ל', 'N': 'מ', 'B': 'נ',
+        'X': 'ס', 'G': 'ע', 'P': 'פ', 'M': 'צ', 'E': 'ק', 'R': 'ר', 'A': 'ש', '<': 'ת'
+    };
+
+    const finalLetterMap = {
+        'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ'
+    };
+
+    const maps = {
+        arabic: {
+            'א': ['ا'], 'ב': ['ب'], 'ג': ['ج'], 'ד': ['د', '(ذ)'], 'ה': ['ه'], 
+            'ו': ['و'], 'ז': ['ز', 'ذ'], 
+            'ח': ['ح', '(خ)'], 'ט': ['ط', '(ظ)'], 'י': ['ي'], 
+            'כ': ['ك'], 'ל': ['ل'], 'מ': ['م'], 'נ': ['ن'], 
+            'ס': ['ش', '(س)'], 
+            'ע': ['ع', '(غ)'], 'פ': ['ف'], 'צ': ['ص', '(ض)', '(ظ)'], 'ק': ['ق'], 
+            'ר': ['ر'], 
+            'ש': ['س', 'ث', '(ش)'], 
+            'ת': ['ت'] 
+        },
+        aramaic: {
+            'א': ['א'], 'ב': ['ב'], 'ג': ['ג'], 'ד': ['ד'], 'ה': ['ה'], 
+            'ו': ['ו'], 'ז': ['ז', '(ד)'], 
+            'ח': ['ח'], 'ט': ['ט'], 'י': ['י'], 
+            'כ': ['כ'], 'ל': ['ל'], 'מ': ['מ'], 'נ': ['נ'], 
+            'ס': ['ס', 'שׂ'], 
+            'ע': ['ע'], 'פ': ['פ'], 'צ': ['צ', '(ט)', '(ע)'], 
+            'ק': ['ק'], 'ר': ['ר'], 
+            'ש': ['ש', 'שׂ', 'ת'], 
+            'ת': ['ת']
+        },
+        phoenician: {
+            'א
