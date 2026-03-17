@@ -233,4 +233,222 @@
             'ת': ['ת']
         },
         phoenician: {
-            'א
+            'א': ['‘', '·', "'"], 'ב': ['b'], 'ג': ['g'], 'ד': ['d'], 'ה': ['h'], 
+            'ו': ['w'], 'ז': ['z'], 'ח': ['H'], 'ט': ['t'], 'י': ['y'], 
+            'כ': ['k'], 'ל': ['l'], 'מ': ['m'], 'נ': ['n'], 'ס': ['s'], 
+            'ע': ['‘', '·', "'"], 'פ': ['p'], 'צ': ['c'], 'ק': ['q'], 
+            'ר': ['r'], 'ש': ['s'], 'ת': ['t']
+        },
+        ugaritic: {
+            'א': ['ả', 'ỉ', 'ủ'], 'ב': ['b'], 'ג': ['g'], 'ד': ['d', '(ḏ)'], 'ה': ['h'], 
+            'ו': ['w'], 'ז': ['z', '(d)'], 
+            'ח': ['ḥ', '(ḫ)'], 'ט': ['ṭ', '(ẓ)'], 'י': ['y'], 
+            'כ': ['k'], 'ל': ['l'], 'מ': ['m'], 'נ': ['n'], 'ס': ['s'], 
+            'ע': ['ʿ', '(ġ)'], 'פ': ['p'], 'צ': ['ṣ', '(ẓ)'], 'ק': ['q'], 
+            'ר': ['r'], 'ש': ['š', '(ṯ)'], 'ת': ['t']
+        }
+    };
+
+    function fixKeyboard(text) {
+        let fixedText = '';
+        for (let char of text) {
+            fixedText += englishToHebrewMap[char] || char;
+        }
+        return fixedText;
+    }
+
+    function cartesianProduct(arr) {
+        if (arr.length === 0) return [];
+        return arr.reduce((a, b) => {
+            let res = [];
+            for (let x of a) {
+                for (let y of b) {
+                    res.push({
+                        v: x.v + y.v,
+                        wrap: x.wrap || y.wrap 
+                    });
+                }
+            }
+            return res;
+        }, [{v: '', wrap: false}]);
+    }
+
+    function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.innerHTML = message;
+        toast.className = "show";
+        setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 4000);
+    }
+
+    function copyToClipboard(text, message) {
+        let textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.top = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+
+        try {
+            document.execCommand('copy');
+            showToast(message);
+        } catch (err) {
+            console.error('Fallback copy failed', err);
+        }
+
+        document.body.removeChild(textArea);
+    }
+
+    function generateLinks(word, langMap, linkFormatter) {
+        let charArrays = [];
+        for (let char of word) {
+            let normalizedChar = finalLetterMap[char] || char;
+            let mappedChars = langMap[normalizedChar] || [normalizedChar];
+            
+            let parsedChars = mappedChars.map(c => {
+                if (typeof c === 'string' && c.startsWith('(') && c.endsWith(')')) {
+                    return { v: c.slice(1, -1), wrap: true };
+                }
+                return { v: c, wrap: false };
+            });
+            charArrays.push(parsedChars);
+        }
+
+        let combinations = cartesianProduct(charArrays);
+        let htmlOutput = '';
+
+        combinations.forEach(combo => {
+            htmlOutput += linkFormatter(combo.v, combo.wrap);
+        });
+
+        return htmlOutput;
+    }
+
+    function getCADVolumes(word) {
+        if (!word) return ['cad_a_1'];
+        
+        let firstChar = finalLetterMap[word.charAt(0)] || word.charAt(0);
+        let secondChar = word.length > 1 ? (finalLetterMap[word.charAt(1)] || word.charAt(1)) : '';
+
+        if (firstChar === 'א') {
+            if (!secondChar) return ['cad_a_1']; 
+            
+            const hebrewAlphabet = "אבגדהוזחטיכלמנסעפצקרשת";
+            let index = hebrewAlphabet.indexOf(secondChar);
+            let memIndex = hebrewAlphabet.indexOf('מ');
+            
+            if (index === -1 || index < memIndex) {
+                return ['cad_a_1'];
+            } else {
+                return ['cad_a_2']; 
+            }
+        }
+        
+        if (firstChar === 'מ') return ['cad_m_1', 'cad_m_2'];
+        if (firstChar === 'נ') return ['cad_n_1', 'cad_n_2'];
+        if (firstChar === 'ש') return ['cad_s_shin_1', 'cad_s_shin_2', 'cad_s_shin_3'];
+
+        const volumeMap = {
+            'ב': 'cad_b', 'ג': 'cad_g', 'ד': 'cad_d', 'ה': 'cad_h', 
+            'ו': 'cad_u_w', 'ז': 'cad_z', 'ח': 'cad_h', 'ט': 'cad_tet', 
+            'י': 'cad_i_j', 'כ': 'cad_k', 'ל': 'cad_l', 'ס': 'cad_s', 
+            'ע': 'cad_e', 'פ': 'cad_p', 'צ': 'cad_s_tsade', 'ק': 'cad_q', 
+            'ר': 'cad_r', 'ת': 'cad_t'
+        };
+
+        return [volumeMap[firstChar] || 'cad_a_1'];
+    }
+
+    function processSearch() {
+        let rawInput = document.getElementById('hebrewInput').value.trim();
+        if (!rawInput) return;
+
+        let input = fixKeyboard(rawInput);
+        document.getElementById('hebrewInput').value = input;
+
+        document.getElementById('resultsContainer').style.display = 'block';
+
+        // 1. Arabic
+        document.getElementById('arabicLinks').innerHTML = generateLinks(input, maps.arabic, (comboValue, isWrapped) => {
+            let url = `https://www.arabicreference.com/q/${encodeURIComponent(comboValue)}`;
+            let displayText = isWrapped ? `(${comboValue})` : comboValue;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${displayText}</a>`;
+        });
+
+        // 2. Aramaic 
+        document.getElementById('aramaicLinks').innerHTML = generateLinks(input, maps.aramaic, (comboValue, isWrapped) => {
+            let url = `https://cal.huc.edu/browseSKEYheaders.php?tools=on&first3=${encodeURIComponent(comboValue)}`;
+            let displayText = isWrapped ? `(${comboValue})` : comboValue;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${displayText}</a>`;
+        });
+
+        // 3. Phoenician (Local PDF)
+        document.getElementById('phoenicianLinks').innerHTML = generateLinks(input, maps.phoenician, (comboValue, isWrapped) => {
+            let displayText = isWrapped ? `(${comboValue})` : comboValue;
+            let url1 = `phoenician.pdf#search=${encodeURIComponent(comboValue)}`;
+            let msg1 = `<b>הועתק ללוח: ${comboValue}</b><br>Press Ctrl+F (or Cmd+F) in the PDF and Paste!`;
+            let link1 = `<a href="${url1}" target="_blank" onclick="copyToClipboard('${comboValue}', '${msg1}')">${displayText}</a>`;
+
+            let hyphenatedCombo = comboValue.split('').join('-');
+            let displayHyphenated = isWrapped ? `(${hyphenatedCombo})` : hyphenatedCombo;
+            let url2 = `phoenician.pdf#search=${encodeURIComponent(hyphenatedCombo)}`;
+            let msg2 = `<b>הועתק ללוח: ${hyphenatedCombo}</b><br>Press Ctrl+F (or Cmd+F) in the PDF and Paste!`;
+            let link2 = `<a href="${url2}" target="_blank" onclick="copyToClipboard('${hyphenatedCombo}', '${msg2}')">${displayHyphenated}</a>`;
+
+            return link1 + link2;
+        });
+
+        // 4. Ugaritic (Local PDF)
+        document.getElementById('ugariticLinks').innerHTML = generateLinks(input, maps.ugaritic, (comboValue, isWrapped) => {
+            let displayText = isWrapped ? `(${comboValue})` : comboValue;
+            let url = `ugaritic.pdf#search=${encodeURIComponent(comboValue)}`;
+            let msg = `<b>הועתק ללוח: ${comboValue}</b><br>Press Ctrl+F in the PDF and Paste!`;
+            return `<a href="${url}" target="_blank" onclick="copyToClipboard('${comboValue}', '${msg}')">${displayText}</a>`;
+        });
+
+        // 5. Akkadian
+        let cadVolumes = getCADVolumes(input);
+        let akkadianHtml = '';
+        cadVolumes.forEach(vol => {
+            let cadUrl = `https://archive.org/details/Assyrian_cad/${vol}/mode/2up`;
+            let readableName = vol.replace(/cad_/g, '').toUpperCase().replace(/_/g, ' ');
+            akkadianHtml += `<a href="${cadUrl}" target="_blank" rel="noopener noreferrer">Vol: ${readableName}</a>`;
+        });
+        document.getElementById('akkadianLinks').innerHTML = akkadianHtml;
+
+        // 6. Hebrew 
+        let encodedHebrew = encodeURIComponent(input);
+        
+        let kleinUrl = `https://www.sefaria.org.il/Klein_Dictionary?tab=contents`;
+        let machberetUrl = `https://www.sefaria.org.il/Machberet_Menachem?tab=contents`;
+        let shorashimUrl = `https://www.sefaria.org.il/Sefer_HaShorashim?tab=contents`;
+        let aruchUrl = `https://www.sefaria.org.il/Sefer_HeArukh?tab=contents`;
+
+        let dictaUrl = `https://search.dicta.org.il/result?text=${encodedHebrew}&order=tanach+order`;
+        let alhatorahUrl = `https://library.alhatorah.org/Search?t=${encodedHebrew}`;
+        let avnionUrl = `https://www.milononline.net/do_search.php?Q=${encodedHebrew}`;
+        let wikiUrl = `https://he.wiktionary.org/wiki/${encodedHebrew}`;
+        let benYehudaUrl = `https://benyehuda.org/dict/24412`;
+
+        document.getElementById('hebrewLinks').innerHTML = `
+            <a href="${kleinUrl}" target="_blank" onclick="copyToClipboard('${input}', '<b>הועתק ללוח: ${input}</b><br>Paste it into Sefaria (Klein)!')">קליין</a>
+            <a href="${machberetUrl}" target="_blank" onclick="copyToClipboard('${input}', '<b>הועתק ללוח: ${input}</b><br>Paste it into Sefaria (Machberet Menachem)!')">מחברת מנחם</a>
+            <a href="${shorashimUrl}" target="_blank" onclick="copyToClipboard('${input}', '<b>הועתק ללוח: ${input}</b><br>Paste it into Sefaria (Sefer HaShorashim)!')">ספר השרשים</a>
+            <a href="${aruchUrl}" target="_blank" onclick="copyToClipboard('${input}', '<b>הועתק ללוח: ${input}</b><br>Paste it into Sefaria (Sefer HeArukh)!')">ספר הערוך</a>
+            <a href="${dictaUrl}" target="_blank" rel="noopener noreferrer">חיפוש בתנך</a>
+            <a href="${alhatorahUrl}" target="_blank" rel="noopener noreferrer">על התורה</a>
+            <a href="${avnionUrl}" target="_blank" rel="noopener noreferrer">אבניאון</a>
+            <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer">ויקימילון</a>
+            <a href="${benYehudaUrl}" target="_blank" onclick="copyToClipboard('${input}', '<b>הועתק ללוח: ${input}</b><br>Paste it into the Ben-Yehuda search!')">בן־יהודה</a>
+        `;
+    }
+
+    document.getElementById('hebrewInput').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            processSearch();
+        }
+    });
+</script>
+
+</body>
+</html>
